@@ -1,0 +1,221 @@
+---
+title: "Trump"
+author: "Jhoan Rodriguez"
+date: "2025-10-15"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+
+### PASO 1: Instalacion y carga de paquetes
+
+```{r}
+library(dplyr)
+#cadena de caracteres
+#install.packages("stringr")
+library(stringr)
+#install.packages("ggplot2")
+library(ggplot2)
+#crear una nube de palabras
+#install.packages("wordcloud")
+library(wordcloud)
+library(RColorBrewer)
+```
+
+
+### PASO 2: Carga del archivo.
+
+```{r}
+discurso <-readLines("Trump Florida Rally 2-18-17.txt")
+```
+
+### Conteo de lineas
+
+```{r}
+conteo_lineas <- length(discurso)#conteo de lineas
+```
+
+el discurso tiene 132 lineas 
+
+### dividir por palabras:
+```{r}
+div_palabra <-str_split(discurso, " ")
+```
+
+
+### CONVERTIR PALABRAS A UNA LISTA:
+
+```{r}
+discurso2 <- unlist(lapply(div_palabra, length))
+```
+
+### PROMEDIO DE PALABRAS:
+```{r}
+mean(discurso2)
+```
+
+### CONTEO TOTAL DE PLABRAS DESDE LA LISTA
+```{r}
+total_palabras <- unlist(div_palabra)
+conteo_total=length(total_palabras)
+
+print(conteo_total)
+```
+
+
+### PROCESAMIENTO EN PALABRAS:
+
+## Convertir a minusculas:
+
+```{r}
+#crear una copia y convertir a minusculas
+total_pal <-total_palabras
+
+total_pal=str_to_lower(total_palabras)
+
+#Eliminar caracteres especiales
+total_pal <- str_replace_all(total_palabras,pattern = "[[:digit:]]","")#Eliminar digitos
+#print  
+
+total_pal <- str_replace_all(total_palabras,pattern = "[[:punct:]]","")#Eliminar signos
+
+
+total_pal <- str_replace_all(total_palabras,pattern = "[[:space:]]","")#Eliminar espacios
+
+total_pal <- str_replace_all(total_palabras,pattern = "[~@#$%&-_=<>]","")#Eliminar caracteres
+
+total_pal <- str_replace_all(total_palabras,pattern = "$","")#Eliminar caracteres
+
+
+total_pal <- total_palabras[total_palabras != ""]#Eliminar caracteres
+
+```
+
+
+### Creacion de un dataframe 
+
+```{r}
+df_palabras <- data.frame(total_pal)
+#asignarle nombre a la columna
+colnames(df_palabras) <-c("words")
+
+
+df_palabras$words <- as.character(df_palabras$words)
+
+head(df_palabras, 20)
+```
+
+### contabilizar cuantas se repiten 
+```{r}
+
+#frecuencia de cada palabra
+frecuencia_palabras <- df_palabras %>%
+  group_by(words) %>%
+  summarise(Freq = n()) %>%
+  arrange(desc(Freq))
+```
+
+### visualizacion atraves de una nube de palabras 
+
+```{r}
+wordcloud(frecuencia_palabras$words[1:100], frecuencia_palabras$Freq[1:100], random.order = FALSE, max.words = 100, colors = brewer.pal(8, "Dark2"))
+```
+
+
+### crear un filtro de palabras
+
+```{r}
+#primero filtrar 
+df_palabras <- filter(df_palabras, str_length(words) > 2)
+
+palabras_comunes <- c("all","also","and","any","are","but","can","cant","cry","due","etc","few","for","get","had","has","hasnt","have","her","here","hers","herself","him","himself","his","how","inc","into","its","ltd","may","nor","not","now","off","once","one","only","onto","our","ours","out","over","own","part","per","put","see","seem","she","than","that","the","their","them","then","thence","there","these","they","this","those","though","thus","too","top","upon","very","via","was","were","what","when","which","while","who","whoever","whom","whose","why","will","with","within","without","would","yet","you","your","yours","the")
+ 
+palabras_malas <- c("arse","ass","asshole","bastard","bitch","bloody","bollocks","child-fucker","cunt","damn","fuck","goddamn","godsdamn","hell","motherfucker","shit","shitass","whore")
+
+```
+
+
+
+### eliminar malas palabras y palabras comunes 
+
+```{r}
+df_palabras <- filter(df_palabras, !(words %in% palabras_comunes))
+
+df_palabras <- filter(df_palabras, !(words %in% palabras_malas))
+```
+
+
+
+### categorizar las palabras frecuentes
+
+```{r}
+frecuencia_palabras <- df_palabras %>% 
+  group_by(words) %>%
+  summarise(Freq = n()) %>%
+  arrange(desc(Freq))
+
+head(frecuencia_palabras, 10)
+tail(frecuencia_palabras, 10)
+
+
+
+```
+
+### conteo final 
+
+```{r}
+conteo_final <- length(frecuencia_palabras$words)
+```
+
+
+### categorizar apartir de la longitud
+```{r}
+frecuencia_categoria <- function(value){
+  strCategory <- ifelse( value<=5, "5", 
+                         ifelse(value<=10, "10",
+                                ifelse(value <- 20, "20",
+                                       ifelse(value <- 50, "50",
+                                              ifelse(value <- 100, "100",
+                                                     ifelse(value <- 500, "500",
+                                                            ifelse(value<- 1000, "1000", "> 1000")
+                                                            )
+                                                     )
+                                              )
+                                       ))
+                         )
+                        
+  strCategory
+} 
+```
+
+
+### Aplicar la funcion 
+
+```{r}
+frecuencia_palabras <- mutate(frecuencia_palabras, Fcat = frecuencia_categoria(frecuencia_palabras$Freq))
+```
+
+### agrupar por categoria 
+
+```{r}
+frecuencia <- frecuencia_palabras %>%
+  group_by(Fcat) %>%
+  summarise(Rfrq = n())
+
+frecuencia$Fcat <- factor(frecuencia$Fcat, levels = frecuencia$Fcat, ordered = T)
+
+head(frecuencia, 10)
+
+```
+
+
+### construir una nube de palabras 
+
+```{r}
+wordcloud(frecuencia_palabras$words[1:50], frecuencia_palabras$Freq[1:50], random.order = FALSE, max.words = 50, colors = brewer.pal(8, "Dark2"))
+```
+
+### hacer un grafico con las 30 palabras mas frecuentes
